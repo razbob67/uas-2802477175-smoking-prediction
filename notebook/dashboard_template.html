@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMBER · Smoking Cessation Targeting Dashboard</title>
+<script>/*PLOTLY_JS*/</script>
+<style>
+  :root {
+    --bg:#121417; --panel:#1b1f24; --panel2:#22272d; --line:#2e353d;
+    --ink:#eef0f2; --muted:#9aa4ae; --faint:#6b7580;
+    --ember:#ff7a3d; --ember2:#ffb067; --ash:#8c9298; --smoke:#d9dde1;
+    --green:#5fc08f; --red:#ff6b5b; --filter:#d08b48;
+    --ashw:7%;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Roboto, Helvetica, Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:1240px; margin:0 auto; padding:0 32px; }
+
+  /* ---------- top bar */
+  header { border-bottom:1px solid var(--line); background:#0e1013; }
+  header .wrap { display:flex; align-items:center; justify-content:space-between; gap:20px; height:66px; }
+  .brand { display:flex; gap:12px; align-items:center; }
+  .logo { width:34px; height:34px; border-radius:9px; background:#1f242a; display:grid; place-items:center; border:1px solid var(--line); }
+  .logo span { width:9px; height:9px; border-radius:50%; background:var(--ember); box-shadow:0 0 10px 3px rgba(255,122,61,.7); animation:pulse 2.4s ease-in-out infinite; }
+  .brand b { font-size:17px; letter-spacing:.1em; }
+  .brand small { display:block; font-size:10px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
+  .chips { display:flex; gap:18px; align-items:center; flex-wrap:wrap; }
+  .chipgroup { display:flex; gap:4px; align-items:center; background:#171a1e; border:1px solid var(--line); border-radius:999px; padding:3px; }
+  .chipgroup em { font-style:normal; font-size:11px; color:var(--faint); letter-spacing:.08em; text-transform:uppercase; padding:0 6px 0 8px; }
+  .chip { all:unset; cursor:pointer; font-size:12.5px; color:var(--muted); padding:5px 11px; border-radius:999px; }
+  .chip:hover { color:var(--ink); }
+  .chip.on { background:var(--ember); color:#1a0d06; font-weight:600; }
+  .chip:focus-visible, .seg:focus-visible { outline:2px solid var(--ember2); outline-offset:2px; }
+
+  /* ---------- cigarette navigation */
+  .cignav { padding:96px 0 8px; position:relative; }
+  .cigrow { position:relative; height:46px; display:flex; align-items:stretch; filter:drop-shadow(0 14px 14px rgba(0,0,0,.45)); }
+  .seg { all:unset; cursor:pointer; position:relative; }
+  .seg.filter { width:20%; border-radius:10px 3px 3px 10px; background:linear-gradient(180deg,#eaa765 0%,#c27a39 70%,#a8652b 100%); }
+  .seg.filter::after { content:""; position:absolute; inset:0; border-radius:inherit; opacity:.55;
+    background-image:radial-gradient(#7d4418 1px, transparent 1.4px), radial-gradient(#7d4418 .8px, transparent 1.2px);
+    background-size:11px 9px, 7px 13px; background-position:0 0, 4px 5px; }
+  .band { width:6px; background:linear-gradient(180deg,#f3d7a8,#c9a06a); }
+  .seg.paper { flex:1; background:linear-gradient(180deg,#ffffff 0%,#eef0f2 55%,#c8cdd2 100%); transition:flex .9s ease; }
+  .seg.tip { display:flex; align-items:stretch; width:calc(var(--ashw) + 16px); transition:width .9s ease; }
+  .ember { width:16px; border-radius:0; background:radial-gradient(circle at 50% 50%, #fff2c4 0%, #ffb067 30%, #ff5a1f 62%, #7a1f08 100%);
+    box-shadow:0 0 22px 8px rgba(255,110,40,.55), 0 0 60px 18px rgba(255,110,40,.18); animation:emberpulse 2.4s ease-in-out infinite; z-index:2; }
+  .ash { flex:1; border-radius:0 8px 8px 0;
+    background:repeating-linear-gradient(90deg,#9ca1a6 0 7px,#7f8489 7px 9px,#a7acb1 9px 15px,#6f7479 15px 16px); }
+  .ash::before { content:""; display:block; height:100%; border-radius:inherit; background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(0,0,0,.25)); }
+  .smoke { position:absolute; bottom:26px; width:120px; height:150px; pointer-events:none; transform:translateX(-50%); transition:left .9s ease; }
+  .smoke span { position:absolute; left:50%; bottom:0; width:30px; height:24px; border-radius:50%; background:#eceef0; filter:blur(6px); opacity:0; }
+  .smoke span:nth-child(1) { animation:rise 6s linear infinite; }
+  .smoke span:nth-child(2) { animation:rise2 7s linear infinite 1.4s; }
+  .smoke span:nth-child(3) { animation:rise 8s linear infinite 2.8s; }
+  .smoke span:nth-child(4) { animation:rise2 6.5s linear infinite 4.2s; }
+  .smoke span:nth-child(5) { animation:rise 7.5s linear infinite 5.3s; }
+  .ashfall { position:absolute; top:44px; width:5px; height:4px; border-radius:1px; background:#8c9298; animation:fall 5s ease-in infinite; transition:left .9s ease; }
+  .ashfall.b { animation-delay:2.5s; width:3px; }
+  .labels { display:grid; grid-template-columns:1fr 1fr 1fr; margin-top:14px; }
+  .labels button { all:unset; cursor:pointer; padding:6px 0; }
+  .labels button:nth-child(2) { text-align:center; } .labels button:nth-child(3) { text-align:right; }
+  .labels i { font-style:normal; display:block; font-size:11px; letter-spacing:.16em; color:var(--faint); }
+  .labels span { font-size:15px; color:var(--muted); font-weight:500; }
+  .labels button.on i { color:var(--ember); } .labels button.on span { color:var(--ink); }
+  .labels button:hover span { color:var(--ink); }
+  .hint { text-align:center; font-size:11.5px; color:var(--faint); margin-top:2px; }
+
+  /* ---------- content */
+  section.page { display:none; padding-bottom:60px; }
+  section.page.active { display:block; animation:fade .4s ease; }
+  .intro { margin:28px 0 6px; display:grid; grid-template-columns:1.2fr 1fr; gap:28px; align-items:end; }
+  .intro .eyebrow { font-size:11px; letter-spacing:.18em; color:var(--ember2); text-transform:uppercase; font-weight:600; }
+  .intro h1 { font-size:30px; margin:8px 0 0; line-height:1.2; }
+  .intro p { margin:0; color:var(--muted); font-size:14.5px; line-height:1.6; }
+  .sec { font-size:10.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--faint); margin:26px 0 10px; }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+  .kpi { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+  .kpi .l { font-size:12.5px; color:var(--muted); }
+  .kpi .v { font-size:28px; font-weight:650; margin:6px 0 4px; font-variant-numeric:tabular-nums; }
+  .kpi .s { font-size:12px; color:var(--faint); line-height:1.4; }
+  .kpi.hot .v { color:var(--ember); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px 20px 12px; }
+  .card h3 { font-size:15px; margin:0 0 4px; }
+  .card .q { font-size:12.5px; color:var(--muted); margin:0 0 6px; display:flex; justify-content:space-between; gap:10px; align-items:center; }
+  select { background:var(--panel2); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:5px 8px; font-size:13px; }
+  .means { margin:6px 0 6px; padding:10px 12px; border-radius:10px; background:#15181c; border:1px dashed var(--line); font-size:13px; color:var(--smoke); line-height:1.5; }
+  .means b { color:var(--ember2); }
+  .warn { background:#2a1d18; border:1px solid #5a3426; color:#ffd2bd; }
+  .chart { height:310px; }
+  .controls { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin:4px 0 14px; }
+  .slider label { display:flex; justify-content:space-between; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  .slider label b { color:var(--ink); font-size:15px; }
+  input[type=range] { width:100%; accent-color:var(--ember); }
+  .assume { font-size:12px; color:var(--faint); }
+  .reco { margin-top:16px; border-radius:14px; padding:18px 22px; background:linear-gradient(90deg, rgba(255,122,61,.16), rgba(255,122,61,.03)); border:1px solid #5a3426; font-size:15px; line-height:1.6; }
+  .reco b { color:var(--ember2); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:right; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align:left; }
+  th { color:var(--faint); font-weight:600; font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:20px; font-size:11.5px; }
+  .pill.y { background:rgba(255,122,61,.18); color:var(--ember2); }
+  .pill.n { background:#262b31; color:var(--muted); }
+  .bar { height:6px; border-radius:4px; background:#262b31; overflow:hidden; width:90px; display:inline-block; vertical-align:middle; margin-left:8px; }
+  .bar span { display:block; height:100%; background:linear-gradient(90deg,var(--ember2),var(--ember)); }
+  footer { border-top:1px solid var(--line); color:var(--faint); font-size:11.5px; padding:18px 0 30px; }
+
+  @keyframes pulse { 0%,100% { opacity:.75; } 50% { opacity:1; } }
+  @keyframes emberpulse { 0%,100% { filter:brightness(.92); } 50% { filter:brightness(1.25); } }
+  @keyframes rise { 0% { transform:translate(-50%,0) scale(.6); opacity:0; } 15% { opacity:.75; } 100% { transform:translate(-90%,-120px) scale(2); opacity:0; } }
+  @keyframes rise2 { 0% { transform:translate(-50%,0) scale(.5); opacity:0; } 20% { opacity:.65; } 100% { transform:translate(-10%,-125px) scale(2.2); opacity:0; } }
+  @keyframes fall { 0% { transform:translateY(0); opacity:0; } 10% { opacity:.9; } 100% { transform:translateY(70px); opacity:0; } }
+  @keyframes fade { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+  @media (max-width:950px) { header .wrap { height:auto; padding:12px 20px; flex-direction:column; align-items:flex-start; } .kpis { grid-template-columns:repeat(2,1fr); } .grid2, .controls, .intro { grid-template-columns:1fr; } .labels span { font-size:12.5px; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><div class="logo"><span></span></div><div><b>EMBER</b><small>Smoking cessation analytics</small></div></div>
+  <div class="chips">
+    <div class="chipgroup" data-target="fGender"><em>Gender</em>
+      <button class="chip on" data-v="All">All</button><button class="chip" data-v="M">Male</button><button class="chip" data-v="F">Female</button></div>
+    <div class="chipgroup" data-target="fAge"><em>Age</em>
+      <button class="chip on" data-v="All">All</button><button class="chip" data-v="20-34">20–34</button><button class="chip" data-v="35-44">35–44</button><button class="chip" data-v="45-54">45–54</button><button class="chip" data-v="55-64">55–64</button><button class="chip" data-v="65+">65+</button></div>
+  </div>
+  <input type="hidden" id="fGender" value="All"><input type="hidden" id="fAge" value="All">
+</div></header>
+
+<div class="wrap">
+  <nav class="cignav" aria-label="Analysis steps">
+    <div class="cigrow" id="cig">
+      <button class="seg filter" data-page="p1" aria-label="01 Who smokes?"></button>
+      <div class="band"></div>
+      <button class="seg paper" data-page="p2" aria-label="02 Can we predict it?"></button>
+      <button class="seg tip" data-page="p3" aria-label="03 Whom should we invite?"><span class="ember" id="ember"></span><span class="ash"></span></button>
+      <div class="smoke" id="smoke"><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="ashfall" id="af1"></div><div class="ashfall b" id="af2"></div>
+    </div>
+    <div class="labels">
+      <button data-page="p1" class="on"><i>01 · DESCRIPTIVE</i><span>Who smokes?</span></button>
+      <button data-page="p2"><i>02 · PREDICTIVE</i><span>Can we predict it?</span></button>
+      <button data-page="p3"><i>03 · PRESCRIPTIVE</i><span>Whom should we invite?</span></button>
+    </div>
+    <div class="hint">Click a part of the cigarette: the further the analysis goes, the more it burns</div>
+  </nav>
+
+  <section class="page active" id="p1">
+    <div class="intro">
+      <div><div class="eyebrow">01 / Descriptive · what happened</div><h1>Who smokes among our members?</h1></div>
+      <p>Smoking prevalence by gender and age, and the check-up indicators that differ between smokers and non-smokers.</p>
+    </div>
+    <div class="sec">At a glance · <span class="vc"></span></div>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Members in view</div><div class="v" id="k1n">–</div><div class="s" id="k1ns"></div></div>
+      <div class="kpi hot"><div class="l">Smoking prevalence</div><div class="v" id="k1p">–</div><div class="s">self-reported smokers</div></div>
+      <div class="kpi"><div class="l">Men who smoke</div><div class="v" id="k1m">–</div><div class="s" id="k1ms"></div></div>
+      <div class="kpi"><div class="l">Women who smoke</div><div class="v" id="k1f">–</div><div class="s" id="k1fs"></div></div>
+    </div>
+    <div class="sec">Segments</div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Smoking prevalence by age group</h3>
+        <p class="q">Share of members who smoke, by gender</p>
+        <div class="chart" id="cPrev"></div>
+        <div class="means" id="mPrev"></div>
+      </div>
+      <div class="card">
+        <h3>Check-up indicator: smokers vs non-smokers</h3>
+        <p class="q"><span>Distribution of one indicator</span>
+          <select id="fInd"><option value="4">Gtp (liver enzyme)</option><option value="5">Triglyceride</option><option value="6">HDL cholesterol</option><option value="3">Hemoglobin</option><option value="7">Waist</option></select></p>
+        <div class="chart" id="cInd"></div>
+        <div class="means" id="mInd"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="p2">
+    <div class="intro">
+      <div><div class="eyebrow">02 / Predictive · what will happen</div><h1>Can a check-up reveal a smoker?</h1></div>
+      <p>A Random Forest scores each member's probability of smoking from 28 check-up results. Scores below are for members the model never saw.</p>
+    </div>
+    <div class="sec">Model quality · <span class="vc"></span></div>
+    <div class="kpis">
+      <div class="kpi hot"><div class="l">ROC-AUC in view</div><div class="v" id="k2a">–</div><div class="s" id="k2as"></div></div>
+      <div class="kpi"><div class="l">Recall (smokers found)</div><div class="v" id="k2r">–</div><div class="s">share of real smokers flagged</div></div>
+      <div class="kpi"><div class="l">Precision</div><div class="v" id="k2p">–</div><div class="s">flagged members who really smoke</div></div>
+      <div class="kpi"><div class="l">Baseline ROC-AUC</div><div class="v" id="k2b">–</div><div class="s">Logistic Regression, all members</div></div>
+    </div>
+    <div class="sec">Drivers and scores</div>
+    <div class="grid2">
+      <div class="card">
+        <h3>What drives the prediction</h3>
+        <p class="q">Drop in ROC-AUC when a feature is shuffled</p>
+        <div class="chart" id="cImp"></div>
+        <div class="means">Gender carries most of the signal. After that, <b>Gtp</b> and <b>triglyceride</b> add real information about smoking.</div>
+      </div>
+      <div class="card">
+        <h3>Prediction view: risk scores</h3>
+        <p class="q">Predicted smoking probability, by actual status</p>
+        <div class="chart" id="cRisk"></div>
+        <div class="means" id="mRisk"></div>
+      </div>
+    </div>
+    <div class="means warn" style="margin-top:16px">Bias check: only about 4% of women smoke, so the model almost never flags a woman (recall for women is 0%). Use it to <b>rank men</b>, not to judge female members.</div>
+  </section>
+
+  <section class="page" id="p3">
+    <div class="intro">
+      <div><div class="eyebrow">03 / Prescriptive · what should we do</div><h1>Whom should we invite to counselling?</h1></div>
+      <p>Rank members by risk and invite the top share. Move the sliders to match the budget and the quit rate; results are scaled to a 10,000-member cohort.</p>
+    </div>
+    <div class="sec">Decision levers · <span class="vc"></span></div>
+    <div class="card">
+      <div class="controls">
+        <div class="slider"><label for="sShare">Invite the top <b id="sShareV"></b></label><input type="range" id="sShare" min="5" max="100" step="5" value="40"></div>
+        <div class="slider"><label for="sQuit">Quit rate after counselling <b id="sQuitV"></b></label><input type="range" id="sQuit" min="5" max="15" step="2.5" value="10"></div>
+      </div>
+      <div class="assume">Assumptions: Rp 250,000 per invitation · Rp 5,000,000 avoided health cost per member who quits · inviting a non-smoker costs money with no benefit.</div>
+    </div>
+    <div class="sec">Expected impact</div>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Invitations</div><div class="v" id="k3i">–</div><div class="s">per 10,000 members</div></div>
+      <div class="kpi hot"><div class="l">Smokers reached</div><div class="v" id="k3r">–</div><div class="s" id="k3rs"></div></div>
+      <div class="kpi"><div class="l">Invitees who smoke</div><div class="v" id="k3h">–</div><div class="s" id="k3hs"></div></div>
+      <div class="kpi"><div class="l">Expected net benefit</div><div class="v" id="k3n">–</div><div class="s" id="k3ns"></div></div>
+    </div>
+    <div class="sec">Scenario</div>
+    <div class="card">
+      <h3>Net benefit by invitation size</h3>
+      <p class="q">Model-ranked invitations vs the same number chosen at random</p>
+      <div class="chart" id="cPres" style="height:330px"></div>
+    </div>
+    <div class="reco" id="reco" aria-live="polite"></div>
+    <div class="sec">Invitation list</div>
+    <div class="card">
+      <h3>Top 10 highest-risk members in view</h3>
+      <p class="q">Who would be invited first</p>
+      <table id="tTop"><thead><tr><th>#</th><th>Member</th><th>Gtp</th><th>Triglyceride</th><th>HDL</th><th>Risk score</th><th>Actual</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+</div>
+<footer><div class="wrap">Data: Body Signal of Smoking (Kaggle, CC0) · View: held-out test members the model never saw · Model: tuned Random Forest · Anantara Razqa Farisdiawan · 2802477175</div></footer>
+<script>
+const D = /*DATA_JSON*/;
+const ROWS = D.rows.map(r => ({g:r[0], age_group:r[1], age:r[2], v:r, actual:r[8], prob:r[9]}));
+const AGES = ["20-34","35-44","45-54","55-64","65+"];
+const C = {ember:"#ff7a3d", ember2:"#ffb067", ash:"#8c9298", smoke:"#d9dde1", blue:"#6fa8dc", muted:"#9aa4ae", line:"#2e353d", ink:"#eef0f2"};
+const cfg = {displayModeBar:false, responsive:true};
+const base = {margin:{l:48,r:12,t:8,b:42}, font:{family:"Segoe UI, Roboto, Arial", size:12, color:C.muted},
+  paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,0)",
+  xaxis:{gridcolor:C.line, zerolinecolor:C.line, linecolor:C.line}, yaxis:{gridcolor:C.line, zerolinecolor:C.line, linecolor:C.line},
+  legend:{orientation:"h", y:1.12, font:{color:C.muted}}, hoverlabel:{bgcolor:"#22272d", bordercolor:C.line, font:{color:C.ink}}};
+const L = o => Object.assign({}, base, o, {xaxis:Object.assign({}, base.xaxis, o.xaxis||{}), yaxis:Object.assign({}, base.yaxis, o.yaxis||{})});
+const $ = id => document.getElementById(id);
+const fmt = (x, d=0) => Number(x).toLocaleString("en-US", {maximumFractionDigits:d, minimumFractionDigits:d});
+const pct = (x, d=1) => isFinite(x) ? (100*x).toFixed(d) + "%" : "–";
+const rp = x => (x < 0 ? "−" : "") + "Rp " + fmt(Math.abs(x)/1e6) + " M";
+const mean = a => a.length ? a.reduce((s,x)=>s+x,0)/a.length : NaN;
+function median(a) { if (!a.length) return NaN; const s = a.slice().sort((x,y)=>x-y), m = Math.floor(s.length/2); return s.length%2 ? s[m] : (s[m-1]+s[m])/2; }
+
+// cigarette navigation: the further the analysis, the more it burns
+const ASH = {p1:"7%", p2:"20%", p3:"34%"};
+function placeSmoke() {
+  const e = $("ember"), row = $("cig");
+  const x = e.getBoundingClientRect().left - row.getBoundingClientRect().left + e.offsetWidth / 2;
+  $("smoke").style.left = x + "px"; $("af1").style.left = (x + 14) + "px"; $("af2").style.left = (x + 26) + "px";
+}
+function trackSmoke(ms) { const t0 = performance.now(); (function f(t) { placeSmoke(); if (t - t0 < ms) requestAnimationFrame(f); })(t0); }
+function go(page) {
+  document.querySelectorAll(".labels button").forEach(x => x.classList.toggle("on", x.dataset.page === page));
+  document.querySelectorAll("section.page").forEach(p => p.classList.toggle("active", p.id === page));
+  document.documentElement.style.setProperty("--ashw", ASH[page]);
+  trackSmoke(1000); update();
+}
+document.querySelectorAll("[data-page]").forEach(b => b.addEventListener("click", () => go(b.dataset.page)));
+document.querySelectorAll(".chipgroup").forEach(g => g.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {
+  g.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === c));
+  $(g.dataset.target).value = c.dataset.v; update();
+})));
+window.addEventListener("resize", placeSmoke);
+
+function filtered() { const g = $("fGender").value, a = $("fAge").value;
+  return ROWS.filter(r => (g === "All" || r.g === g) && (a === "All" || r.age_group === a)); }
+function auc(rows) {
+  const pos = rows.filter(r => r.actual === 1).length, neg = rows.length - pos;
+  if (!pos || !neg) return NaN;
+  const s = rows.slice().sort((x, y) => x.prob - y.prob); let sumPos = 0, i = 0;
+  while (i < s.length) { let j = i; while (j < s.length && s[j].prob === s[i].prob) j++;
+    const avg = (i + j + 1) / 2; for (let k = i; k < j; k++) if (s[k].actual === 1) sumPos += avg; i = j; }
+  return (sumPos - pos * (pos + 1) / 2) / (pos * neg);
+}
+function scenario(rows, share, quit) {
+  const A = D.assumptions, s = rows.slice().sort((x,y) => y.prob - x.prob);
+  const k = Math.max(1, Math.round(share * s.length));
+  const hit = s.slice(0, k).reduce((t, r) => t + r.actual, 0) / k;
+  const br = mean(rows.map(r => r.actual)), inv = share * A.cohort;
+  return {inv, hit, br, reachM: inv*hit, reachR: inv*br, coverage: hit*share/br,
+          netM: inv*hit*quit*A.benefit - inv*A.cost, netR: inv*br*quit*A.benefit - inv*A.cost};
+}
+
+function page1(rows) {
+  const n = rows.length, prev = mean(rows.map(r => r.actual));
+  const m = rows.filter(r => r.g === "M"), f = rows.filter(r => r.g === "F");
+  $("k1n").textContent = fmt(n); $("k1ns").textContent = "of " + fmt(ROWS.length) + " test members";
+  $("k1p").textContent = pct(prev);
+  $("k1m").textContent = m.length ? pct(mean(m.map(r=>r.actual))) : "–"; $("k1ms").textContent = fmt(m.length) + " men in view";
+  $("k1f").textContent = f.length ? pct(mean(f.map(r=>r.actual))) : "–"; $("k1fs").textContent = fmt(f.length) + " women in view";
+  const gsel = $("fGender").value;
+  const traces = [["M","Male",C.ember],["F","Female",C.ash]].filter(t => gsel === "All" || gsel === t[0]).map(t => {
+    const ys = AGES.map(ag => { const rr = rows.filter(r => r.g === t[0] && r.age_group === ag); return rr.length ? mean(rr.map(r=>r.actual)) : null; });
+    return {type:"bar", name:t[1], x:AGES, y:ys, marker:{color:t[2]}, text:ys.map(v => v === null ? "" : pct(v,0)),
+            textposition:"outside", textfont:{color:C.ink}, hovertemplate:"%{x}: %{y:.1%}<extra>"+t[1]+"</extra>"};
+  });
+  Plotly.react("cPrev", traces, L({barmode:"group", yaxis:{tickformat:".0%", range:[0,0.8]}, xaxis:{title:"Age group"}}), cfg);
+  const mm = AGES.map(ag => { const rr = m.filter(r => r.age_group === ag); return [ag, rr.length ? mean(rr.map(r=>r.actual)) : -1]; }).sort((a,b)=>b[1]-a[1])[0];
+  $("mPrev").innerHTML = m.length && f.length
+    ? `Men smoke far more than women (<b>${pct(mean(m.map(r=>r.actual)),0)}</b> vs <b>${pct(mean(f.map(r=>r.actual)),0)}</b>). The highest male rate is in the <b>${mm[0]}</b> group.`
+    : `Prevalence in this view: <b>${pct(prev,0)}</b>.`;
+  const idx = +$("fInd").value, label = $("fInd").selectedOptions[0].text;
+  const vals = s => rows.filter(r => r.actual === s).map(r => r.v[idx]);
+  const all = rows.map(r => r.v[idx]).sort((x,y)=>x-y), cap = all[Math.floor(all.length*0.99)] || 1;
+  Plotly.react("cInd", [0,1].map(s => ({type:"box", name: s ? "Smoker" : "Non-smoker", y: vals(s).filter(v => v <= cap),
+      marker:{color: s ? C.ember : C.ash}, line:{width:1.5}, fillcolor: s ? "rgba(255,122,61,.25)" : "rgba(140,146,152,.25)", boxpoints:false})),
+    L({showlegend:false, yaxis:{title:label}}), cfg);
+  const a = median(vals(0)), b = median(vals(1)), d = (b/a - 1) * 100;
+  $("mInd").innerHTML = `Median <b>${label}</b>: ${fmt(b,1)} for smokers vs ${fmt(a,1)} for non-smokers (<b>${d >= 0 ? "+" : ""}${d.toFixed(0)}%</b>).` +
+    (gsel === "All" ? " Select <b>Male</b> to remove the gender effect." : "");
+}
+
+function page2(rows) {
+  const a = auc(rows), t = D.threshold;
+  const pos = rows.filter(r => r.actual === 1), flag = rows.filter(r => r.prob >= t);
+  $("k2a").textContent = isNaN(a) ? "–" : a.toFixed(3); $("k2as").textContent = "all test members: " + D.metrics["ROC-AUC"].toFixed(3);
+  $("k2r").textContent = pos.length ? pct(pos.filter(r => r.prob >= t).length / pos.length, 0) : "–";
+  $("k2p").textContent = flag.length ? pct(flag.filter(r => r.actual === 1).length / flag.length, 0) : "–";
+  $("k2b").textContent = D.baseline_auc.toFixed(3);
+  const imp = D.importance.slice(0, 8).reverse();
+  Plotly.react("cImp", [{type:"bar", orientation:"h", x:imp.map(d=>d[1]), y:imp.map(d=>d[0]),
+    marker:{color:imp.map((d,i) => i === imp.length-1 ? C.ember : C.ember2), opacity:.9}, hovertemplate:"%{y}: %{x:.3f}<extra></extra>"}],
+    L({margin:{l:120,r:12,t:8,b:40}, xaxis:{title:"Drop in ROC-AUC"}}), cfg);
+  Plotly.react("cRisk", [0,1].map(s => ({type:"histogram", name: s ? "Actual smoker" : "Actual non-smoker",
+      x: rows.filter(r => r.actual === s).map(r => r.prob), xbins:{start:0, end:1, size:0.05}, opacity:0.75, marker:{color: s ? C.ember : C.ash}})),
+    L({barmode:"overlay", xaxis:{title:"Predicted smoking probability", range:[0,1]}, yaxis:{title:"Members"},
+     shapes:[{type:"line", x0:t, x1:t, yref:"paper", y0:0, y1:1, line:{dash:"dash", color:C.smoke, width:1}}],
+     annotations:[{x:t, yref:"paper", y:1, text:"threshold " + t, showarrow:false, xanchor:"left", font:{size:11, color:C.smoke}}]}), cfg);
+  $("mRisk").innerHTML = `Smokers (orange) mostly score above <b>${t}</b>, non-smokers (grey) mostly below. The overlap in the middle is where the model is unsure.`;
+}
+
+function page3(rows) {
+  const share = +$("sShare").value / 100, quit = +$("sQuit").value / 100;
+  $("sShareV").textContent = (share*100).toFixed(0) + "%"; $("sQuitV").textContent = (quit*100).toFixed(1) + "%";
+  if (rows.length < 20) { $("reco").textContent = "Too few members in this view for a simulation."; return; }
+  const shares = Array.from({length:20}, (_, i) => (i + 1) * 0.05);
+  const sc = shares.map(s => scenario(rows, s, quit));
+  const bi = sc.reduce((b, s, i) => s.netM > sc[b].netM ? i : b, 0), b = sc[bi], cur = scenario(rows, share, quit);
+  $("k3i").textContent = fmt(cur.inv);
+  $("k3r").textContent = fmt(cur.reachM); $("k3rs").textContent = "vs " + fmt(cur.reachR) + " if chosen at random";
+  $("k3h").textContent = pct(cur.hit, 0); $("k3hs").textContent = "random: " + pct(cur.br, 0);
+  $("k3n").textContent = rp(cur.netM); $("k3n").style.color = cur.netM >= 0 ? "var(--green)" : "var(--red)";
+  $("k3ns").textContent = "random: " + rp(cur.netR);
+  Plotly.react("cPres", [
+    {x:shares.map(s=>s*100), y:sc.map(s=>s.netM/1e6), name:"Model-ranked", mode:"lines+markers", line:{color:C.ember, width:3}, marker:{size:6}},
+    {x:shares.map(s=>s*100), y:sc.map(s=>s.netR/1e6), name:"Random", mode:"lines+markers", line:{color:C.ash, width:2, dash:"dot"}, marker:{size:5}}],
+    L({margin:{l:64,r:12,t:8,b:44}, xaxis:{title:"Share of members invited (%)"}, yaxis:{title:"Net benefit (Rp million)"},
+     shapes:[{type:"line", x0:share*100, x1:share*100, yref:"paper", y0:0, y1:1, line:{dash:"dot", color:C.smoke, width:1}}]}), cfg);
+  $("reco").innerHTML = b.netM > 0
+    ? `<b>Recommendation:</b> invite the top <b>${(shares[bi]*100).toFixed(0)}%</b> of members by risk (${fmt(b.inv)} of 10,000). About <b>${pct(b.hit,0)}</b> of them smoke, so the programme reaches <b>${fmt(b.reachM)}</b> smokers (${pct(b.coverage,0)} of all smokers) for an expected net benefit of <b>${rp(b.netM)}</b>, versus ${rp(b.netR)} with random invitations.`
+    : `<b>Warning:</b> at a ${(quit*100).toFixed(1)}% quit rate no invitation size pays off. Measure the real quit rate in a pilot before scaling up.`;
+  const top = rows.slice().sort((x,y) => y.prob - x.prob).slice(0, 10);
+  $("tTop").querySelector("tbody").innerHTML = top.map((r, i) =>
+    `<tr><td>${i+1}</td><td>${r.g === "M" ? "Male" : "Female"}, ${r.age}</td><td>${r.v[4]}</td><td>${r.v[5]}</td><td>${r.v[6]}</td>
+     <td>${pct(r.prob,0)}<span class="bar"><span style="width:${(r.prob*100).toFixed(0)}%"></span></span></td>
+     <td><span class="pill ${r.actual ? "y" : "n"}">${r.actual ? "Smoker" : "Non-smoker"}</span></td></tr>`).join("");
+}
+
+function update() {
+  const rows = filtered();
+  document.querySelectorAll(".vc").forEach(e => e.textContent = fmt(rows.length) + " members in view");
+  const p = document.querySelector("section.page.active").id;
+  if (p === "p1") page1(rows); else if (p === "p2") page2(rows); else page3(rows);
+}
+["fInd","sShare","sQuit"].forEach(id => $(id).addEventListener("input", update));
+update(); placeSmoke();
+</script>
+</body>
+</html>
